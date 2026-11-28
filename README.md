@@ -15,7 +15,7 @@ images. [platform-infra](https://github.com/Pepper178/platform-infra) pins the t
 | `airflow/` | `ghcr.io/pepper178/airflow:<version>-<shortsha>` | Airflow 3 + Cosmos + providers; dbt-core + dbt-starrocks in `/opt/dbt-venv`. No separate dbt image: Cosmos runs dbt inside Airflow task pods. |
 | `starrocks/` | `ghcr.io/pepper178/starrocks:...` | StarRocks FE + Postgres JDBC driver (`/opt/starrocks/drivers/postgresql.jar`). |
 | `starrocks-cn/` | `ghcr.io/pepper178/starrocks-cn:...` | StarRocks CN + the same driver (JDBC catalog scans run on the CN). |
-| `ranger-admin/` | `ghcr.io/pepper178/ranger-admin:...` | Apache Ranger admin + StarRocks service definition; `install.properties` rendered from env (no default passwords). |
+| `ranger-admin/` | `ghcr.io/pepper178/ranger-admin:...` | Apache Ranger admin + StarRocks service definition; `install.properties` = stock + env-rendered overrides (no default passwords). |
 | `scripts/` | | CI helpers: `changed-images.sh`, `trivy-gate.sh`, `bump-infra.sh`. |
 | `infra-tags.yaml` | | Where platform-infra pins each image's tag when a chart splits repository/tag. |
 | `versions.env` | | Base versions of the custom images (for reference). |
@@ -72,8 +72,12 @@ repository/tag pair, add the tag's location to `infra-tags.yaml`.
 - **starrocks / starrocks-cn**: keep `VERSION` and the JDBC driver pin identical in both. Downloads use
   `ADD --checksum=sha256:...`; update the checksum with the version (`sha256sum` of the file, cross-check with the
   publisher's `.sha1`).
-- **ranger-admin**: the entrypoint (`ranger-entrypoint.sh`) renders `install.properties.tmpl` from environment
-  variables and refuses to start if any password is missing.
+- **ranger-admin**: the entrypoint (`ranger-entrypoint.sh`) renders `install.properties` = the image's stock file
+  (kept as `install.properties.stock`) + the keys in `install.properties.overrides`, with `${VAR}` taken from the
+  environment; it refuses to start if any variable is missing. Change only override keys; the stock defaults
+  (`JAVA_VERSION_REQUIRED`, `*_core_file`, ...) must stay. `setup.sh` writes its whole environment (passwords)
+  into its log, so the entrypoint never prints that log: on failure it shows redacted error lines only, and deletes
+  the log and the rendered file after setup.
 
 ### Test locally
 ```bash
