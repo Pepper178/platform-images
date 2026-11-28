@@ -21,7 +21,13 @@ if it ever contains something non-public. GitHub has no API for changing package
 2. CI (`.github/workflows/build.yml`) lints, builds and scans only the changed folders.
    Custom images fail on HIGH/CRITICAL CVEs (reviewed exceptions in `.trivyignore`); mirrors are report-only.
 3. On merge, CI pushes and signs (cosign keyless) the new tag.
-4. Set the new tag in `platform-infra` (`values/dev/<svc>.yaml` or the manifest); ArgoCD rolls it out.
-   (From task 10 on, CI opens that infra PR itself.)
+4. CI opens **one PR in `platform-infra`** for the merge (`scripts/bump-infra.sh`): it rewrites every full
+   reference `ghcr.io/pepper178/<name>:<tag>` and the split repository/tag pins listed in `infra-tags.yaml`,
+   and records the tag in `images.lock.yaml`. Merge it and ArgoCD rolls the change out.
+   Needs repository secret `INFRA_PR_TOKEN` (fine-grained PAT, repo `platform-infra` only:
+   Contents read/write, Pull requests read/write).
+
+Weekly (`.github/workflows/cleanup.yml`): keeps the newest 20 `<version>-<shortsha>` tags per package; never
+deletes release tags, k3s exact tags or signatures.
 
 Rebuild by hand: Actions -> build -> Run workflow (`images=all` or a list of folders).
