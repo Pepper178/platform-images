@@ -141,7 +141,10 @@ jobs:
           GH_TOKEN: ${{ secrets.INFRA_PR_TOKEN }}
         run: |
           sudo curl -fsSL -o /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64" && sudo chmod +x /usr/local/bin/yq
-          cat bumps/*/bump.txt | sort > all.txt
+          # one artifact is unpacked straight into bumps/, several into bumps/<name>/: find both
+          find bumps -name bump.txt -exec cat {} + | sort > all.txt
+          [ -s all.txt ] || { echo "::error::no pushed tags recorded"; exit 1; }
+          echo "pushed:"; cat all.txt
           while read -r name tag; do ./scripts/bump-infra.sh infra "$name" "$tag"; done < all.txt
           cd infra
           branch="images/${GITHUB_SHA::7}"
