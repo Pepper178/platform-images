@@ -26,4 +26,5 @@ USER airflow
 ENTRYPOINT ["/usr/bin/dumb-init", "--", "/opt/pepper/entrypoint-wrapper.sh"]
 
 LABEL org.opencontainers.image.source="https://github.com/Pepper178/platform-images" \
+      org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.description="Airflow ${VERSION} + Cosmos + providers; dbt in /opt/dbt-venv"
