@@ -86,11 +86,8 @@ jobs:
           echo "ref=ghcr.io/${OWNER}/${{ matrix.name }}:${tag}" >> "$GITHUB_OUTPUT"
       - name: Build
         run: docker buildx build --load -t "${{ steps.t.outputs.ref }}" "${{ matrix.dir }}"
-      - name: Trivy (custom images fail on HIGH/CRITICAL; mirrors report only)
-        run: |
-          code=0; [ "${{ matrix.kind }}" = custom ] && code=1
-          trivy image --quiet --no-progress --severity HIGH,CRITICAL --ignore-unfixed \
-            --ignorefile .trivyignore --exit-code "$code" "${{ steps.t.outputs.ref }}"
+      - name: Trivy gate (custom images fail on HIGH/CRITICAL added on top of their base; mirrors report only)
+        run: ./scripts/trivy-gate.sh "${{ matrix.dir }}" "${{ steps.t.outputs.ref }}" "${{ matrix.kind }}"
       - name: Push and sign
         if: env.PUSH == 'true'
         env:
