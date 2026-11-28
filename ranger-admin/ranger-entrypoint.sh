@@ -28,6 +28,23 @@ cd "${RANGER_HOME}/admin"
 echo "ranger-entrypoint: running setup.sh (safe to re-run; applies schema/patches only when needed)"
 ./setup.sh > /var/log/ranger/setup.log 2>&1 || { tail -50 /var/log/ranger/setup.log; exit 1; }
 rm -f "$props"
+
+# Serve under a sub-path (e.g. /ranger behind Traefik) instead of "/": ranger.contextName.
+if [ -n "${RANGER_CONTEXT_PATH:-}" ]; then
+  python3 - "${RANGER_HOME}/admin/ews/webapp/WEB-INF/classes/conf/ranger-admin-default-site.xml" "$RANGER_CONTEXT_PATH" <<'PY'
+import sys, xml.etree.ElementTree as ET
+path, ctx = sys.argv[1], sys.argv[2]
+tree = ET.parse(path)
+for prop in tree.getroot().findall("property"):
+    if prop.findtext("name") == "ranger.contextName":
+        prop.find("value").text = ctx
+        break
+else:
+    p = ET.SubElement(tree.getroot(), "property"); ET.SubElement(p, "name").text = "ranger.contextName"; ET.SubElement(p, "value").text = ctx
+tree.write(path)
+print("ranger-entrypoint: ranger.contextName =", ctx)
+PY
+fi
 echo "ranger-entrypoint: starting Ranger admin"
 ./ews/ranger-admin-services.sh start
 pid=""
