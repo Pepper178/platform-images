@@ -1,0 +1,50 @@
+# Ranger admin install.properties, rendered at container start from environment variables
+# (ranger-entrypoint.sh). No passwords in the image: the entrypoint refuses to start if one is missing.
+PYTHON_COMMAND_INVOKER=python3
+RANGER_ADMIN_LOG_DIR=/var/log/ranger
+RANGER_PID_DIR_PATH=/var/run/ranger
+
+DB_FLAVOR=POSTGRES
+SQL_CONNECTOR_JAR=/usr/share/java/postgresql.jar
+db_root_user=
+db_root_password=
+db_host=${RANGER_DB_HOST}
+db_name=${RANGER_DB_NAME}
+db_user=${RANGER_DB_USER}
+db_password=${RANGER_DB_PASSWORD}
+# platform-pg accepts TLS only (hostssl)
+db_ssl_enabled=true
+db_ssl_required=true
+db_ssl_verifyServerCertificate=false
+
+# local accounts Ranger cannot disable (break-glass, from Vault platform/ranger/admin)
+rangerAdmin_password=${RANGER_ADMIN_PASSWORD}
+rangerTagsync_password=${RANGER_TAGSYNC_PASSWORD}
+rangerUsersync_password=${RANGER_USERSYNC_PASSWORD}
+keyadmin_password=${RANGER_KEYADMIN_PASSWORD}
+
+# audit to stdout/log only (no Solr/Elasticsearch in this platform)
+audit_store=
+audit_solr_urls=
+audit_elasticsearch_urls=
+
+policymgr_external_url=${RANGER_EXTERNAL_URL}
+policymgr_http_enabled=true
+unix_user=ranger
+unix_user_pwd=
+unix_group=ranger
+authentication_method=UNIX
+remoteLoginEnabled=true
+authServiceHostName=localhost
+authServicePort=5151
+spnego_principal=
+spnego_keytab=
+token_valid=30
+cookie_domain=
+cookie_path=/
+admin_principal=
+admin_keytab=
+lookup_principal=
+lookup_keytab=
+hadoop_conf=
+sso_enabled=false
