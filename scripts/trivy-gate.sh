@@ -12,17 +12,31 @@ trivy image --quiet --download-db-only
 trivy image --quiet --download-java-db-only
 opts=(--quiet --no-progress --skip-db-update --skip-java-db-update --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore)
 
-ids() { trivy image "${opts[@]}" --format json "$1" | jq -r '[.Results[]? | .Target as $t | .Vulnerabilities[]? | "\(.VulnerabilityID)|\(.PkgName)|\(.InstalledVersion)"] | unique | .[]'; }
+# ids <image> <outfile>: write "CVE|pkg|version" lines; abort the gate if the scan itself fails
+# (an empty base scan would otherwise make every finding look "new").
+ids() {
+  local json; json="$(mktemp -p . .trivy-XXXXXX.json)"   # relative: works for a containerised trivy too
+  trivy image "${opts[@]}" --format json --output "$json" "$1" || { echo "trivy-gate: scan of $1 failed"; exit 1; }
+  jq -e ".SchemaVersion" "$json" >/dev/null || { echo "trivy-gate: no scan results for $1"; exit 1; }
+  jq -r '[.Results[]? | .Vulnerabilities[]? | "\(.VulnerabilityID)|\(.PkgName)|\(.InstalledVersion)"] | unique | .[]' "$json" | sort > "$2"
+  rm -f "$json"
+}
 
 echo "== Trivy report for $ref"
 trivy image "${opts[@]}" --format table "$ref" | grep -E '^Total:|^[^ ].*\(' || true
 [[ "$kind" == custom ]] || { echo "trivy-gate: $kind image, report only"; exit 0; }
 
-version="$(sed -n 's/^ARG VERSION=//p' "$dir/Dockerfile" | head -1)"
 base="$(sed -n 's/^FROM[[:space:]]\+\([^[:space:]]\+\).*/\1/p' "$dir/Dockerfile" | head -1)"
-base="${base//\$\{VERSION\}/$version}"
+# substitute every ARG default that the FROM line uses (VERSION, PYTHON_VERSION, ...)
+while IFS='=' read -r name value; do
+  base="${base//\$\{$name\}/$value}"
+done < <(sed -n 's/^ARG \([A-Za-z_][A-Za-z0-9_]*\)=\(.*\)$/\1=\2/p' "$dir/Dockerfile")
+[[ "$base" != *'${'* ]] || { echo "trivy-gate: cannot resolve base image '$base'"; exit 1; }
 echo "== base image: $base"
-new="$(comm -13 <(ids "$base" | sort) <(ids "$ref" | sort))"
+b="$(mktemp)"; r="$(mktemp)"
+ids "$base" "$b"; ids "$ref" "$r"
+echo "== findings: base $(wc -l < "$b"), image $(wc -l < "$r")"
+new="$(comm -13 "$b" "$r")"; rm -f "$b" "$r"
 if [[ -n "$new" ]]; then
   echo "trivy-gate: FAIL, HIGH/CRITICAL findings introduced by $dir (not in $base):"
   sed 's/|/  /g; s/^/  /' <<<"$new"
