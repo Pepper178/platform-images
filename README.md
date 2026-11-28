@@ -13,6 +13,7 @@ if it ever contains something non-public. GitHub has no API for changing package
 | `airflow/` | `ghcr.io/pepper178/airflow:<version>-<shortsha>` | Airflow 3 + Cosmos + providers; dbt-core + dbt-starrocks in `/opt/dbt-venv` (run by Cosmos, no separate dbt image) |
 | `ranger-admin/` | `ghcr.io/pepper178/ranger-admin:...` | Apache Ranger admin + StarRocks service definition |
 | `starrocks/` | `ghcr.io/pepper178/starrocks:...` | StarRocks FE + Postgres JDBC driver |
+| `starrocks-cn/` | `ghcr.io/pepper178/starrocks-cn:...` | StarRocks CN + the same JDBC driver (JDBC scans run on the CN) |
 
 ## Changing an image
 

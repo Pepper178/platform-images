@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # StarRocks FE + Postgres JDBC driver (for the raw_olist JDBC catalog, task 09).
-# CN uses the plain mirror (mirror/starrocks-cn). Ranger plugin config files are mounted into fe/conf (task 12).
+# The CN image (starrocks-cn/) ships the same driver: JDBC scans run on the CN. Ranger plugin config files are mounted into fe/conf (task 12).
 ARG VERSION=4.1.8
 FROM starrocks/fe-ubuntu:${VERSION}
 
