@@ -14,7 +14,9 @@ ADD --checksum=sha256:${STARROCKS_SERVICEDEF_SHA256} --chown=ranger:ranger --chm
     https://raw.githubusercontent.com/StarRocks/starrocks/${STARROCKS_REF}/conf/ranger/ranger-servicedef-starrocks.json \
     /opt/ranger/servicedefs/ranger-servicedef-starrocks.json
 
-COPY --chown=ranger:ranger install.properties.tmpl /home/ranger/scripts/install.properties.tmpl
+# Keep the stock install.properties (all defaults); the entrypoint renders install.properties = stock + overrides.
+RUN cp /opt/ranger/admin/install.properties /opt/ranger/admin/install.properties.stock
+COPY --chown=ranger:ranger install.properties.overrides /home/ranger/scripts/install.properties.overrides
 COPY --chown=ranger:ranger --chmod=0755 ranger-entrypoint.sh /home/ranger/scripts/ranger-entrypoint.sh
 
 ENTRYPOINT ["/home/ranger/scripts/ranger-entrypoint.sh"]

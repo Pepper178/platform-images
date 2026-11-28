@@ -1,5 +1,6 @@
-# Ranger admin install.properties, rendered at container start from environment variables
-# (ranger-entrypoint.sh). No passwords in the image: the entrypoint refuses to start if one is missing.
+# Overrides applied on top of the image's stock /opt/ranger/admin/install.properties at container start
+# (ranger-entrypoint.sh): only the keys below change, every other stock default (JAVA_VERSION_REQUIRED, LOGFILE,
+# *_core_file, ...) stays. ${VAR} is replaced from the environment; the entrypoint refuses to start if one is missing.
 PYTHON_COMMAND_INVOKER=python3
 RANGER_ADMIN_LOG_DIR=/var/log/ranger
 RANGER_PID_DIR_PATH=/var/run/ranger
@@ -22,28 +23,16 @@ rangerTagsync_password=${RANGER_TAGSYNC_PASSWORD}
 rangerUsersync_password=${RANGER_USERSYNC_PASSWORD}
 keyadmin_password=${RANGER_KEYADMIN_PASSWORD}
 
-# audit to stdout/log only (no Solr/Elasticsearch in this platform)
+# no Solr/Elasticsearch/OpenSearch in this platform: plugins audit to their own log files
 audit_store=
 audit_solr_urls=
-audit_elasticsearch_urls=
 
 policymgr_external_url=${RANGER_EXTERNAL_URL}
 policymgr_http_enabled=true
 unix_user=ranger
 unix_user_pwd=
 unix_group=ranger
-authentication_method=UNIX
-remoteLoginEnabled=true
-authServiceHostName=localhost
-authServicePort=5151
-spnego_principal=
-spnego_keytab=
-token_valid=30
-cookie_domain=
-cookie_path=/
-admin_principal=
-admin_keytab=
-lookup_principal=
-lookup_keytab=
+authentication_method=NONE
 hadoop_conf=
 sso_enabled=false
+ranger_admin_max_heap_size=1g

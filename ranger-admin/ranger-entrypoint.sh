@@ -8,26 +8,46 @@ export RANGER_DB_NAME="${RANGER_DB_NAME:-ranger}" RANGER_DB_USER="${RANGER_DB_US
 
 props="${RANGER_HOME}/admin/install.properties"
 umask 077
-python3 - "$RANGER_SCRIPTS/install.properties.tmpl" "$props" <<'PY'
+python3 - "$props.stock" "$RANGER_SCRIPTS/install.properties.overrides" "$props" <<'PY2'
 import os, re, sys
-src, dst = sys.argv[1], sys.argv[2]
-text = open(src).read()
+stock, overrides, dst = sys.argv[1:4]
 missing = set()
 def sub(m):
     v = os.environ.get(m.group(1))
     if v is None:
         missing.add(m.group(1)); return ""
     return v
-out = re.sub(r"\$\{([A-Z_][A-Z0-9_]*)\}", sub, text)
+want = {}
+for line in open(overrides):
+    line = line.rstrip("\n")
+    if not line.strip() or line.lstrip().startswith("#"):
+        continue
+    k, _, v = line.partition("=")
+    want[k.strip()] = re.sub(r"\$\{([A-Z_][A-Z0-9_]*)\}", sub, v)
 if missing:
     sys.exit("ranger-entrypoint: missing env: " + ", ".join(sorted(missing)))
-open(dst, "w").write(out)
-PY
+out, seen = [], set()
+for line in open(stock):
+    k = line.split("=", 1)[0].strip()
+    if "=" in line and not line.lstrip().startswith("#") and k in want:
+        out.append(f"{k}={want[k]}\n"); seen.add(k)
+    else:
+        out.append(line)
+out += [f"{k}={v}\n" for k, v in want.items() if k not in seen]
+open(dst, "w").write("".join(out))
+PY2
 
 cd "${RANGER_HOME}/admin"
 echo "ranger-entrypoint: running setup.sh (safe to re-run; applies schema/patches only when needed)"
-./setup.sh > /var/log/ranger/setup.log 2>&1 || { tail -50 /var/log/ranger/setup.log; exit 1; }
+log=/var/log/ranger/setup.log
+rc=0; ./setup.sh > "$log" 2>&1 || rc=$?
 rm -f "$props"
+# setup.sh dumps its environment (passwords) into its log: never print the log, only redacted error lines.
+redact() { grep -vE '^declare -x|password|PASSWORD' | grep -E '\[E\]|ERROR|Exception|FAILED' | tail -30 || true; }
+if [ "$rc" -ne 0 ] || grep -qE 'failed!|Exiting|must be greater' "$log"; then  # setup.sh can exit 0 on errors
+  echo "ranger-entrypoint: setup.sh failed (rc=$rc):"; redact < "$log"; rm -f "$log"; exit 1
+fi
+rm -f "$log" "${RANGER_HOME}/admin/logfile"
 
 # Serve under a sub-path (e.g. /ranger behind Traefik) instead of "/": ranger.contextName.
 if [ -n "${RANGER_CONTEXT_PATH:-}" ]; then
