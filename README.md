@@ -1,7 +1,10 @@
 # platform-images
 
-Every image the dev platform runs, pushed to **private** GHCR packages `ghcr.io/pepper178/...`.
-The cluster pulls only from there (k3s node-level credentials; k3s system images via `--system-default-registry`).
+Every image the dev platform runs, pushed to GHCR packages `ghcr.io/pepper178/...`.
+The cluster pulls only from there: k3s node-level credentials (`make registry`, `/etc/rancher/k3s/registries.yaml`)
+and `--system-default-registry` for k3s system images. Packages may be public or private; the node credentials
+pull both. New packages start public (pushed from this public repo); make one private in its Package settings
+if it ever contains something non-public. GitHub has no API for changing package visibility.
 
 | Folder | Pushed as | What |
 |---|---|---|
