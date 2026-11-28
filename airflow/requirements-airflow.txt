@@ -1,0 +1,6 @@
+# Installed into Airflow's own environment, resolved against the official
+# constraints-${AIRFLOW_VERSION}/constraints-${PYTHON}.txt (versions below match that file; cosmos is not in it).
+apache-airflow-providers-cncf-kubernetes==10.17.1
+apache-airflow-providers-amazon==9.29.0
+apache-airflow-providers-keycloak==0.7.2
+astronomer-cosmos==1.16.0
