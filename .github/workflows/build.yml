@@ -3,7 +3,8 @@
 #   main push: same, then push + cosign sign
 #   manual:    workflow_dispatch with images=all (or space-separated dirs) rebuilds and pushes
 # Tags: mirror/* and custom dirs -> <version>-<shortsha>; k3s/* -> exact upstream <version> (k3s hardcodes it).
-# Infra tag-bump PRs (pepper-platform-bot) are added in task 10.
+# After a push to main, job infra-pr opens ONE pull request in platform-infra bumping every pushed tag
+# (scripts/bump-infra.sh + infra-tags.yaml), with the fine-grained token in secret INFRA_PR_TOKEN.
 name: build
 
 on:
@@ -22,6 +23,7 @@ permissions:
 
 env:
   OWNER: pepper178
+  YQ_VERSION: v4.54.3
   HADOLINT_VERSION: v2.15.1
   TRIVY_VERSION: v0.76.2
   COSIGN_VERSION: v3.1.6
@@ -98,6 +100,63 @@ jobs:
           digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${{ steps.t.outputs.ref }}")"
           cosign sign --yes "$digest"
           echo "| \`${{ matrix.dir }}\` | \`${{ steps.t.outputs.ref }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          ref="${{ steps.t.outputs.ref }}"; echo "${{ matrix.name }} ${ref##*:}" > bump.txt
+      - name: Record pushed tag for the infra PR
+        if: env.PUSH == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: bump-${{ strategy.job-index }}
+          path: bump.txt
+          retention-days: 7
+
+  # One PR in platform-infra per merge, bumping every image this run pushed.
+  infra-pr:
+    needs: build
+    if: github.event_name != 'pull_request' && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Token present?
+        id: tok
+        env:
+          T: ${{ secrets.INFRA_PR_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then echo "::warning::secret INFRA_PR_TOKEN not set, skipping the platform-infra PR"; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.tok.outputs.ok == 'true'
+        uses: actions/checkout@v7.0.1
+      - if: steps.tok.outputs.ok == 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: Pepper178/platform-infra
+          token: ${{ secrets.INFRA_PR_TOKEN }}
+          path: infra
+      - if: steps.tok.outputs.ok == 'true'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: bump-*
+          merge-multiple: false
+          path: bumps
+      - name: Bump tags and open the PR
+        if: steps.tok.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_PR_TOKEN }}
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64" && sudo chmod +x /usr/local/bin/yq
+          cat bumps/*/bump.txt | sort > all.txt
+          while read -r name tag; do ./scripts/bump-infra.sh infra "$name" "$tag"; done < all.txt
+          cd infra
+          branch="images/${GITHUB_SHA::7}"
+          git config user.name "platform-images CI"
+          git config user.email "noreply@github.com"
+          git checkout -b "$branch"
+          git add -A
+          git commit -q -m "chore(images): bump from platform-images ${GITHUB_SHA::7}" -m "$(sed 's/^/- /' ../all.txt)"
+          git push -q origin "$branch"
+          {
+            echo "Images built and pushed by [platform-images@${GITHUB_SHA::7}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}):"
+            echo; sed 's/^\([^ ]*\) \(.*\)$/- `ghcr.io\/pepper178\/\1:\2`/' ../all.txt
+            echo; echo "Opened by the platform-images build workflow."
+          } > ../body.md
+          gh pr create --base main --head "$branch" --title "chore(images): bump from platform-images ${GITHUB_SHA::7}" --body-file ../body.md
 
   # Stable name for branch protection: fails if any image build/scan failed.
   pr-checks:

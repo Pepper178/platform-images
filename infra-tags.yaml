@@ -1,0 +1,26 @@
+# Where platform-infra pins each image's TAG when the chart splits repository/tag.
+# scripts/bump-infra.sh also rewrites every full reference ghcr.io/pepper178/<name>:<tag> under values/ and
+# manifests/ (Jobs, init containers, CNPG image names), so only split repository/tag pairs are listed here.
+# Images not deployed yet (airflow, ranger-admin) are still recorded in platform-infra/images.lock.yaml.
+traefik:                     [{file: values/dev/traefik.yaml,          path: .image.tag}]
+argocd:                      [{file: values/dev/argo-cd.yaml,          path: .global.image.tag}]
+redis:                       [{file: values/dev/argo-cd.yaml,          path: .redis.image.tag}]
+vault:                       [{file: values/dev/vault.yaml,            path: .server.image.tag}]
+external-secrets:
+  - {file: values/dev/external-secrets.yaml, path: .image.tag}
+  - {file: values/dev/external-secrets.yaml, path: .webhook.image.tag}
+  - {file: values/dev/external-secrets.yaml, path: .certController.image.tag}
+cert-manager-controller:     [{file: values/dev/cert-manager.yaml,     path: .image.tag}]
+cert-manager-webhook:        [{file: values/dev/cert-manager.yaml,     path: .webhook.image.tag}]
+cert-manager-cainjector:     [{file: values/dev/cert-manager.yaml,     path: .cainjector.image.tag}]
+cert-manager-startupapicheck: [{file: values/dev/cert-manager.yaml,    path: .startupapicheck.image.tag}]
+trust-manager:               [{file: values/dev/trust-manager.yaml,    path: .image.tag}]
+cloudnative-pg:              [{file: values/dev/cloudnative-pg.yaml,   path: .image.tag}]
+keycloak:                    [{file: values/dev/keycloak.yaml,         path: .image.tag}]
+busybox:                     [{file: values/dev/keycloak.yaml,         path: .dbchecker.image.tag}]
+silo:                        [{file: values/dev/silo.yaml,             path: .image.tag}]
+mc:                          [{file: values/dev/silo.yaml,             path: .mcImage.tag}]
+polaris:                     [{file: values/dev/polaris.yaml,          path: .image.tag}]
+starrocks-operator:          [{file: values/dev/starrocks.yaml,        path: .operator.starrocksOperator.image.tag}]
+starrocks:                   [{file: values/dev/starrocks.yaml,        path: .starrocks.starrocksFESpec.image.tag}]
+starrocks-cn:                [{file: values/dev/starrocks.yaml,        path: .starrocks.starrocksCnSpec.image.tag}]
