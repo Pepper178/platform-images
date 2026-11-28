@@ -1,7 +1,6 @@
 # Where platform-infra pins each image's TAG when the chart splits repository/tag.
 # scripts/bump-infra.sh also rewrites every full reference ghcr.io/pepper178/<name>:<tag> under values/ and
 # manifests/ (Jobs, init containers, CNPG image names), so only split repository/tag pairs are listed here.
-# Images not deployed yet (ranger-admin) are still recorded in platform-infra/images.lock.yaml.
 # platform-dags CI pins the airflow image too (AIRFLOW_IMAGE in .github/workflows/*.yml): bump it there by hand.
 traefik:                     [{file: values/dev/traefik.yaml,          path: .image.tag}]
 argocd:                      [{file: values/dev/argo-cd.yaml,          path: .global.image.tag}]
@@ -27,3 +26,4 @@ starrocks:                   [{file: values/dev/starrocks.yaml,        path: .st
 starrocks-cn:                [{file: values/dev/starrocks.yaml,        path: .starrocks.starrocksCnSpec.image.tag}]
 airflow:                     [{file: values/dev/airflow.yaml,          path: .images.airflow.tag}]
 git-sync:                    [{file: values/dev/airflow.yaml,          path: .images.gitSync.tag}]
+ranger-admin:                [{file: values/dev/ranger.yaml,           path: .image.tag}]
