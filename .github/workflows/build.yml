@@ -1,0 +1,15 @@
+# Stub: hadolint, buildx, Trivy, push, cosign and infra PRs arrive in task 10.
+name: build
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  pr-checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: echo "placeholder build (task 10)"
