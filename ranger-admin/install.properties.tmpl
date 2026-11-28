@@ -12,10 +12,9 @@ db_host=${RANGER_DB_HOST}
 db_name=${RANGER_DB_NAME}
 db_user=${RANGER_DB_USER}
 db_password=${RANGER_DB_PASSWORD}
-# platform-pg accepts TLS only (hostssl)
-db_ssl_enabled=true
-db_ssl_required=true
-db_ssl_verifyServerCertificate=false
+# platform-pg accepts TLS only (hostssl). Ranger's db_ssl_enabled=true forces sslmode=verify-full (needs the
+# CNPG server CA); the bundled pgjdbc's default sslmode=prefer negotiates TLS on its own, which is what we want.
+db_ssl_enabled=false
 
 # local accounts Ranger cannot disable (break-glass, from Vault platform/ranger/admin)
 rangerAdmin_password=${RANGER_ADMIN_PASSWORD}
