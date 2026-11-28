@@ -1,0 +1,6 @@
+# /opt/dbt-venv: dbt runs here (Cosmos ExecutionMode.LOCAL, dbt_executable_path=/opt/dbt-venv/bin/dbt).
+# Versions proven in the task 08 spike against StarRocks 4.1.8 + Iceberg (catalog warehouse).
+dbt-core==1.12.7
+dbt-starrocks==1.12.2
+# >=9.3 makes server_version read-only and dbt-starrocks crashes on connect
+mysql-connector-python==9.2.0
