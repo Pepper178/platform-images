@@ -1,15 +1,114 @@
-# Stub: hadolint, buildx, Trivy, push, cosign and infra PRs arrive in task 10.
+# Build every changed image dir, scan it, and on main push it to GHCR and sign it (cosign keyless).
+#   PR:        hadolint -> buildx build (no push) -> Trivy
+#   main push: same, then push + cosign sign
+#   manual:    workflow_dispatch with images=all (or space-separated dirs) rebuilds and pushes
+# Tags: mirror/* and custom dirs -> <version>-<shortsha>; k3s/* -> exact upstream <version> (k3s hardcodes it).
+# Infra tag-bump PRs (pepper-platform-bot) are added in task 10.
 name: build
+
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "'all' or space-separated image dirs (e.g. mirror/traefik k3s/mirrored-pause)"
+        default: all
+
 permissions:
   contents: read
+
+env:
+  OWNER: pepper178
+  HADOLINT_VERSION: v2.15.1
+  TRIVY_VERSION: v0.76.2
+  COSIGN_VERSION: v3.1.6
+
 jobs:
-  pr-checks:
+  changes:
     runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      any: ${{ steps.m.outputs.any }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: echo "placeholder build (task 10)"
+        with: {fetch-depth: 0}
+      - id: m
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ github.event.inputs.images }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          case "$EVENT" in
+            pull_request) m="$(./scripts/changed-images.sh "$PR_BASE" "$PR_HEAD")" ;;
+            push)         m="$(./scripts/changed-images.sh "$BEFORE" "$AFTER")" ;;
+            *)            if [ "$INPUT" = all ]; then m="$(./scripts/changed-images.sh all)"
+                          else m="$(./scripts/changed-images.sh all | jq -c --arg s " $INPUT " '[.[] | select($s | contains(" " + .dir + " "))]')"; fi ;;
+          esac
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"
+          echo "any=$([ "$(jq length <<<"$m")" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          jq -r '.[] | "\(.kind)\t\(.dir)\t\(.version)"' <<<"$m"
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Tools
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/hadolint "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}/trivy_${TRIVY_VERSION#v}_Linux-64bit.tar.gz" | sudo tar -xz -C /usr/local/bin trivy
+          sudo curl -fsSL -o /usr/local/bin/cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          sudo chmod +x /usr/local/bin/hadolint /usr/local/bin/cosign
+      - name: hadolint
+        run: hadolint --failure-threshold error "${{ matrix.dir }}/Dockerfile"
+      - name: Tag
+        id: t
+        run: |
+          if [ "${{ matrix.kind }}" = k3s ]; then tag="${{ matrix.version }}"; else tag="${{ matrix.version }}-${GITHUB_SHA::7}"; fi
+          echo "ref=ghcr.io/${OWNER}/${{ matrix.name }}:${tag}" >> "$GITHUB_OUTPUT"
+      - name: Build
+        run: docker buildx build --load -t "${{ steps.t.outputs.ref }}" "${{ matrix.dir }}"
+      - name: Trivy (custom images fail on HIGH/CRITICAL; mirrors report only)
+        run: |
+          code=0; [ "${{ matrix.kind }}" = custom ] && code=1
+          trivy image --quiet --no-progress --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile .trivyignore --exit-code "$code" "${{ steps.t.outputs.ref }}"
+      - name: Push and sign
+        if: env.PUSH == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "${{ steps.t.outputs.ref }}"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${{ steps.t.outputs.ref }}")"
+          cosign sign --yes "$digest"
+          echo "| \`${{ matrix.dir }}\` | \`${{ steps.t.outputs.ref }}\` |" >> "$GITHUB_STEP_SUMMARY"
+
+  # Stable name for branch protection: fails if any image build/scan failed.
+  pr-checks:
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "changes=${{ needs.changes.result }} build=${{ needs.build.result }}"
+          [ "${{ needs.changes.result }}" = success ] || exit 1
+          case "${{ needs.build.result }}" in success|skipped) ;; *) exit 1 ;; esac
