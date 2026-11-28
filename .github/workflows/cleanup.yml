@@ -1,0 +1,40 @@
+# Weekly: keep the newest 20 build tags (<version>-<shortsha>) per package and delete older ones.
+# Never deleted: release tags (v1.2.3), k3s exact tags, cosign signatures and anything not ending in -<7 hex>.
+name: cleanup
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"     # Sundays 03:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    outputs:
+      names: ${{ steps.n.outputs.names }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: n
+        # k3s/* images only carry exact upstream tags, so they are skipped entirely
+        run: echo "names=$(./scripts/changed-images.sh all 2>/dev/null | jq -c '[.[] | select(.kind != "k3s") | .name]')" >> "$GITHUB_OUTPUT"
+
+  prune:
+    needs: packages
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.packages.outputs.names) }}
+    steps:
+      - uses: actions/delete-package-versions@v5.0.0
+        with:
+          package-name: ${{ matrix.name }}
+          package-type: container
+          min-versions-to-keep: 20
+          # versions whose tag does NOT end in -<7 hex> are ignored (kept): releases, signatures, untagged
+          ignore-versions: '^(?!.*-[0-9a-f]{7}$).*$'
