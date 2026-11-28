@@ -1,11 +1,23 @@
 # platform-images
 
-Container images for the dev data platform, pushed to `ghcr.io/pepper178/<image>`.
+Every image the dev platform runs, pushed to **private** GHCR packages `ghcr.io/pepper178/...`.
+The cluster pulls only from there (k3s node-level credentials; k3s system images via `--system-default-registry`).
 
-| Folder | Image |
-|---|---|
-| `airflow/` | Airflow 3 + Cosmos + providers; dbt-core + dbt-starrocks in `/opt/dbt-venv` (run by Cosmos, no separate dbt image) |
-| `ranger-admin/` | Apache Ranger admin + StarRocks service definition |
-| `starrocks/` | StarRocks FE + Postgres JDBC driver |
+| Folder | Pushed as | What |
+|---|---|---|
+| `mirror/<name>/` | `ghcr.io/pepper178/<name>:<version>-<shortsha>` | upstream image, unchanged (`FROM upstream:${VERSION}`) |
+| `k3s/<name>/` | `ghcr.io/pepper178/rancher/<name>:<version>` | k3s system image (exact upstream tag; k3s hard-codes it) |
+| `airflow/` | `ghcr.io/pepper178/airflow:<version>-<shortsha>` | Airflow 3 + Cosmos + providers; dbt-core + dbt-starrocks in `/opt/dbt-venv` (run by Cosmos, no separate dbt image) |
+| `ranger-admin/` | `ghcr.io/pepper178/ranger-admin:...` | Apache Ranger admin + StarRocks service definition |
+| `starrocks/` | `ghcr.io/pepper178/starrocks:...` | StarRocks FE + Postgres JDBC driver |
 
-Base image versions live in `versions.env`.
+## Changing an image
+
+1. Edit `ARG VERSION=` (or the build) in the folder's `Dockerfile`, open a PR.
+2. CI (`.github/workflows/build.yml`) lints, builds and scans only the changed folders.
+   Custom images fail on HIGH/CRITICAL CVEs (reviewed exceptions in `.trivyignore`); mirrors are report-only.
+3. On merge, CI pushes and signs (cosign keyless) the new tag.
+4. Set the new tag in `platform-infra` (`values/dev/<svc>.yaml` or the manifest); ArgoCD rolls it out.
+   (From task 10 on, CI opens that infra PR itself.)
+
+Rebuild by hand: Actions -> build -> Run workflow (`images=all` or a list of folders).
