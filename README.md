@@ -1,8 +1,9 @@
 # platform-images
 
-Every container image the dev data platform runs, built here and pushed to **`ghcr.io/pepper178/...`**.
+Every container image the data platform runs, built here and pushed to **`ghcr.io/<org>/...`** (`<org>` = the
+GitHub owner of this repo, lower case; see platform-infra README, *Installation-specific values*).
 The cluster pulls **only** from there (an air-gap-style setup): chart images, Jobs, init containers and the k3s system
-images. [platform-infra](https://github.com/Pepper178/platform-infra) pins the tags; its CI rejects any other registry.
+images. platform-infra (same owner) pins the tags; its CI rejects any other registry.
 
 ---
 
@@ -10,12 +11,12 @@ images. [platform-infra](https://github.com/Pepper178/platform-infra) pins the t
 
 | Folder | Pushed as | What |
 |---|---|---|
-| `mirror/<name>/` | `ghcr.io/pepper178/<name>:<version>-<shortsha>` | An upstream image, unchanged: `FROM <upstream>:${VERSION}`. |
-| `k3s/<name>/` | `ghcr.io/pepper178/rancher/<name>:<version>` | A k3s system image (CoreDNS, pause, ...). **Exact upstream tag**: k3s hard-codes the names (`--system-default-registry=ghcr.io/pepper178`). |
-| `airflow/` | `ghcr.io/pepper178/airflow:<version>-<shortsha>` | Airflow 3 + Cosmos + providers; dbt-core + dbt-starrocks in `/opt/dbt-venv`. No separate dbt image: Cosmos runs dbt inside Airflow task pods. |
-| `starrocks/` | `ghcr.io/pepper178/starrocks:...` | StarRocks FE + Postgres JDBC driver (`/opt/starrocks/drivers/postgresql.jar`). |
-| `starrocks-cn/` | `ghcr.io/pepper178/starrocks-cn:...` | StarRocks CN + the same driver (JDBC catalog scans run on the CN). |
-| `ranger-admin/` | `ghcr.io/pepper178/ranger-admin:...` | Apache Ranger admin + StarRocks service definition; `install.properties` = stock + env-rendered overrides (no default passwords). |
+| `mirror/<name>/` | `ghcr.io/<org>/<name>:<version>-<shortsha>` | An upstream image, unchanged: `FROM <upstream>:${VERSION}`. |
+| `k3s/<name>/` | `ghcr.io/<org>/rancher/<name>:<version>` | A k3s system image (CoreDNS, pause, ...). **Exact upstream tag**: k3s hard-codes the names (platform-infra `make cluster` sets `--system-default-registry=ghcr.io/<org>`). |
+| `airflow/` | `ghcr.io/<org>/airflow:<version>-<shortsha>` | Airflow 3 + Cosmos + providers; dbt-core + dbt-starrocks in `/opt/dbt-venv`. No separate dbt image: Cosmos runs dbt inside Airflow task pods. |
+| `starrocks/` | `ghcr.io/<org>/starrocks:...` | StarRocks FE + Postgres JDBC driver (`/opt/starrocks/drivers/postgresql.jar`). |
+| `starrocks-cn/` | `ghcr.io/<org>/starrocks-cn:...` | StarRocks CN + the same driver (JDBC catalog scans run on the CN). |
+| `ranger-admin/` | `ghcr.io/<org>/ranger-admin:...` | Apache Ranger admin + StarRocks service definition; `install.properties` = stock + env-rendered overrides (no default passwords). |
 | `scripts/` | | CI helpers: `changed-images.sh`, `trivy-gate.sh`, `bump-infra.sh`. |
 | `infra-tags.yaml` | | Where platform-infra pins each image's tag when a chart splits repository/tag. |
 | `versions.env` | | Base versions of the custom images (for reference). |
@@ -31,7 +32,7 @@ Every image folder has a `Dockerfile` with `ARG VERSION=<version>`. That line is
 3. Merge. On `main`, CI builds again, **pushes** `<version>-<shortsha>` (shortsha = the merge commit on `main`, 7 chars),
    and **signs** it with cosign (keyless, GitHub OIDC).
 4. CI opens **one PR in platform-infra** (`chore(images): bump from platform-images <sha>`). It rewrites every full
-   reference `ghcr.io/pepper178/<name>:<tag>` under `values/` and `manifests/`, updates the split repository/tag pins
+   reference `ghcr.io/<org>/<name>:<tag>` under `values/` and `manifests/`, updates the split repository/tag pins
    listed in `infra-tags.yaml`, and records the tag in `images.lock.yaml`. **Merging that PR deploys** (ArgoCD).
    Close it instead to keep the current tag.
 
@@ -58,7 +59,7 @@ cat > mirror/<name>/Dockerfile <<'EOF'
 # Mirror of <registry>/<repo> (no changes). Bump VERSION, merge, CI pushes and opens the infra tag PR.
 ARG VERSION=<tag>
 FROM <registry>/<repo>:${VERSION}
-LABEL org.opencontainers.image.source="https://github.com/Pepper178/platform-images"
+LABEL org.opencontainers.image.source="https://github.com/<org>/platform-images"
 EOF
 ```
 Use the fully qualified upstream name (`docker.io/library/...`, `quay.io/...`). If platform-infra pins it as a split
@@ -99,10 +100,15 @@ hadolint --failure-threshold error <dir>/Dockerfile
   looks like a transient download problem; if it repeats, investigate before changing the checksum.
 - **Signatures**: verify an image was built by this repo's `main`:
   ```bash
-  cosign verify ghcr.io/pepper178/<name>:<tag> \
-    --certificate-identity-regexp '^https://github.com/Pepper178/platform-images/\.github/workflows/build\.yml@refs/heads/main$' \
+  cosign verify ghcr.io/<org>/<name>:<tag> \
+    --certificate-identity-regexp '^https://github.com/<org>/platform-images/\.github/workflows/build\.yml@refs/heads/main$' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
   ```
+
+### Use this repo for another installation
+Replace `<org>` everywhere it is written (`git grep -n 'ghcr.io/'` and `git grep -n 'github.com/'`: Dockerfile
+`LABEL`s, `scripts/bump-infra.sh`, `.github/workflows/build.yml` (`OWNER`, the platform-infra repository)), set the
+repository settings below, and run **build** with `images` = `all` once so every package exists before platform-infra's `make cluster`.
 
 ---
 
@@ -110,7 +116,7 @@ hadolint --failure-threshold error <dir>/Dockerfile
 
 | Setting | Purpose |
 |---|---|
-| Secret **`INFRA_PR_TOKEN`** | Fine-grained personal access token, repository **platform-infra only**, permissions *Contents: read/write* and *Pull requests: read/write*. Used by the `infra-pr` job. If missing or expired, builds still push and the job skips with a warning. Renew: create a new token, `gh secret set INFRA_PR_TOKEN -R Pepper178/platform-images`. |
+| Secret **`INFRA_PR_TOKEN`** | Fine-grained personal access token, repository **platform-infra only**, permissions *Contents: read/write* and *Pull requests: read/write*. Used by the `infra-pr` job. If missing or expired, builds still push and the job skips with a warning. Renew: create a new token, `gh secret set INFRA_PR_TOKEN -R <org>/platform-images`. |
 | Branch protection on `main` | Required check `pr-checks` (aggregates every build in the run). |
 | Package visibility | New packages start **public** (pushed from this public repo). Some are private; both work, because the cluster pulls with node-level credentials (platform-infra `make registry`). GitHub has no API to change visibility: Package settings → Change visibility. |
 
