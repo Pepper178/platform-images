@@ -162,12 +162,20 @@ jobs:
           gh pr create --base main --head "$branch" --title "chore(images): bump from platform-images ${GITHUB_SHA::7}" --body-file ../body.md
 
   # Stable name for branch protection: fails if any image build/scan failed.
+  docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: README numbering, contents list and links (fix locally with python3 scripts/md_toc.py)
+        run: python3 scripts/md_toc.py --check
+
   pr-checks:
-    needs: [changes, build]
+    needs: [changes, build, docs]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          echo "changes=${{ needs.changes.result }} build=${{ needs.build.result }}"
+          echo "changes=${{ needs.changes.result }} build=${{ needs.build.result }} docs=${{ needs.docs.result }}"
           [ "${{ needs.changes.result }}" = success ] || exit 1
+          [ "${{ needs.docs.result }}" = success ] || exit 1
           case "${{ needs.build.result }}" in success|skipped) ;; *) exit 1 ;; esac
