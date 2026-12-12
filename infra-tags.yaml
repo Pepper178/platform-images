@@ -17,8 +17,6 @@ cert-manager-cainjector:     [{file: values/dev/cert-manager.yaml,     path: .ca
 cert-manager-startupapicheck: [{file: values/dev/cert-manager.yaml,    path: .startupapicheck.image.tag}]
 trust-manager:               [{file: values/dev/trust-manager.yaml,    path: .image.tag}]
 cloudnative-pg:              [{file: values/dev/cloudnative-pg.yaml,   path: .image.tag}]
-keycloak:                    [{file: values/dev/keycloak.yaml,         path: .image.tag}]
-busybox:                     [{file: values/dev/keycloak.yaml,         path: .dbchecker.image.tag}]
 silo:                        [{file: values/dev/silo.yaml,             path: .image.tag}]
 mc:                          [{file: values/dev/silo.yaml,             path: .mcImage.tag}]
 polaris:                     [{file: values/dev/polaris.yaml,          path: .image.tag}]
