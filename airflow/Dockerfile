@@ -21,9 +21,9 @@ RUN python -m venv /opt/dbt-venv \
  && /opt/dbt-venv/bin/pip install --no-cache-dir -r /tmp/requirements-dbt.txt \
  && /opt/dbt-venv/bin/dbt --version \
  && rm -f /tmp/requirements-*.txt
-COPY --chmod=0755 entrypoint-wrapper.sh /opt/pepper/entrypoint-wrapper.sh
+COPY --chmod=0755 entrypoint-wrapper.sh /opt/platform/entrypoint-wrapper.sh
 USER airflow
-ENTRYPOINT ["/usr/bin/dumb-init", "--", "/opt/pepper/entrypoint-wrapper.sh"]
+ENTRYPOINT ["/usr/bin/dumb-init", "--", "/opt/platform/entrypoint-wrapper.sh"]
 
 LABEL org.opencontainers.image.source="https://github.com/Pepper178/platform-images" \
       org.opencontainers.image.version="${VERSION}" \
