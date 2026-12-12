@@ -7,6 +7,8 @@ FROM apache/ranger:${VERSION}
 # StarRocks service definition (registered by ranger-init in task 12), pinned to the StarRocks release in use.
 USER root
 RUN install -d -o ranger -g ranger -m 0755 /opt/ranger/servicedefs
+# ldap3: the usersync script (platform-infra .charts/ranger) reads people and groups from LDAP with it.
+RUN python3 -m pip install --no-cache-dir ldap3==2.9.1 pyasn1==0.6.5 && python3 -c "import ldap3"
 USER ranger
 ARG STARROCKS_REF=4.1.8
 ARG STARROCKS_SERVICEDEF_SHA256=fcf850623685259d4490ecd5b70413a654a37b7082644e04f0ee6bc3164310b8

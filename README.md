@@ -126,6 +126,9 @@ environment; it refuses to start if any variable is missing. Change only overrid
 into its log, so the entrypoint never prints that log: on failure it shows redacted error lines only, and deletes
 the log and the rendered file after setup.
 
+LDAP login for people: `RANGER_AUTH_METHOD=LDAP` plus every `RANGER_LDAP_*` variable (the entrypoint names a missing
+one). Without it only local accounts work. `ldap3` is installed for the chart's usersync script.
+
 ### 3.4 Test locally
 
 ```bash
