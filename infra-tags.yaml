@@ -5,6 +5,7 @@
 traefik:                     [{file: values/dev/traefik.yaml,          path: .image.tag}]
 argocd:                      [{file: values/dev/argo-cd.yaml,          path: .global.image.tag}]
 redis:                       [{file: values/dev/argo-cd.yaml,          path: .redis.image.tag}]
+dex:                         [{file: values/dev/argo-cd.yaml,          path: .dex.image.tag}]
 vault:                       [{file: values/dev/vault.yaml,            path: .server.image.tag}]
 external-secrets:
   - {file: values/dev/external-secrets.yaml, path: .image.tag}
