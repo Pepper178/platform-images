@@ -5,6 +5,13 @@ set -euo pipefail
 : "${RANGER_DB_HOST:?}" "${RANGER_DB_PASSWORD:?}" "${RANGER_ADMIN_PASSWORD:?}" "${RANGER_TAGSYNC_PASSWORD:?}" \
   "${RANGER_USERSYNC_PASSWORD:?}" "${RANGER_KEYADMIN_PASSWORD:?}" "${RANGER_EXTERNAL_URL:?}"
 export RANGER_DB_NAME="${RANGER_DB_NAME:-ranger}" RANGER_DB_USER="${RANGER_DB_USER:-ranger}"
+# LDAP login (optional): RANGER_AUTH_METHOD=LDAP needs the RANGER_LDAP_* variables; default: local accounts only
+export RANGER_AUTH_METHOD="${RANGER_AUTH_METHOD:-NONE}"
+for v in URL USER_DN_PATTERN GROUP_SEARCH_BASE GROUP_SEARCH_FILTER BASE_DN BIND_DN BIND_PASSWORD USER_SEARCH_FILTER; do
+  v="RANGER_LDAP_$v"
+  if [ "$RANGER_AUTH_METHOD" = LDAP ] && [ -z "${!v:-}" ]; then echo "ranger-entrypoint: $v is required for LDAP"; exit 1; fi
+  export "$v=${!v:-}"
+done
 
 props="${RANGER_HOME}/admin/install.properties"
 umask 077
